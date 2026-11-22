@@ -71,12 +71,12 @@ inline void MinHeap::pop() {
 inline void MinHeap::sift_down(size_t i) {
     size_t n = m_data.size();
     while (true) {
-        size_t small = i;            // the smallest of i and its children
-        if (left(i) < n && before(m_data[left(i)], m_data[small])) small = left(i);
-        if (right(i) < n && before(m_data[right(i)], m_data[small])) small = right(i);
-        if (small == i) return;      // i is <= both children: done
-        std::swap(m_data[i], m_data[small]);
-        i = small;
+        size_t smallest = i;            // the smallest of i and its children
+        if (left(i) < n && before(m_data[left(i)], m_data[smallest])) smallest = left(i);
+        if (right(i) < n && before(m_data[right(i)], m_data[smallest])) smallest = right(i);
+        if (smallest == i) return;      // i is <= both children: done
+        std::swap(m_data[i], m_data[smallest]);
+        i = smallest;
     }
 }
 

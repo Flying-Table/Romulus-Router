@@ -10,7 +10,7 @@ LDFLAGS  ?= -pthread
 
 TARGET   := romulus_router
 SOURCES  := main.cpp
-HEADERS  := json.hpp geo.hpp graph.hpp http.hpp places.hpp
+HEADERS  := json.hpp geo.hpp graph.hpp http.hpp places.hpp minheap.hpp bst.hpp
 
 # The HTML page lives one directory up from server/.
 HTML     := ../Map\ Viewer.html

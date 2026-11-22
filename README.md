@@ -1,6 +1,6 @@
 # Romulus Router
 
-Romulus Router is a route finder that runs on a map. You give it a map of roads and footpaths (a file, or just the name of a place), click a start and an end point, and it draws the quickest walking route (plus a few alternatives).
+Romulus Router is a route finder that runs on a map. You give it a map of roads and footpaths (a file, or just the name of a place), click an origin and a destination, and it draws the quickest walking route (plus a few alternatives).
 
 The project also answers a question from our data-structures class: **how much faster is a k-d tree than a plain scan when finding the nearest road to a point?** The page can run both methods and show you the difference.
 
@@ -92,21 +92,32 @@ You're done. Continue with [Using the page](#using-the-page) to find your first 
 ## Using the page
 
 1. **Load a map** (see step 5 above, or search for a place). You need to do this every time you restart the server, because the server keeps the roads in memory only.
-2. **Choose a start point.** Click the **Start point** box and type at least 3 letters of a place (for example, a building name), then click a suggestion. You can also type coordinates like `41.4859, -71.5265`. Suggestions come from the places in your loaded data and from OpenStreetMap's Nominatim search, and only places inside the purple outline are offered.
-3. **Choose an end point** the same way.
+2. **Choose an origin.** Click the **Origin** box (the green dot) and type at least 3 letters of a place (for example, a building name), then click a suggestion. You can also type coordinates like `41.4859, -71.5265`. Suggestions come from the places in your loaded data and from OpenStreetMap's Nominatim search, and only places inside the purple outline are offered.
+3. **Choose a destination** the same way, in the **Destination** box (the checkered flag).
 4. **Pick how the nearest road is found.** The two buttons are:
    - **K-d tree**: the fast method (the default).
    - **Alternative**: the brute-force method, which checks every road point one by one.
 5. **Click Find route.** The quickest walking route is drawn on the map, and any alternatives are listed so you can click between them. The route you select is drawn thick and solid, and the others are thinner and faded. Each route shows its distance and walking time.
 6. **Click Compare** to run *both* methods on the same trip and open a screen of charts that compare their speed. It also runs a benchmark of many random lookups and confirms the two methods always pick the same road point.
-7. **Clear both points** starts over with new points.
-8. **Find the nearest place.** Once your map is loaded, a **Nearest place** panel appears under the route buttons. Choose a type of place from the list (for example *Hospital*, or *Any place*), set a **Start point**, and click **Find nearest**. The nearest matching place is marked on the map with a dashed line from your start point. The panel shows its distance (in a straight line), the lookup time of the k-d tree and of brute force, how many places were searched, and whether both methods picked the same place. Click **Use as end point** to route to it. See [Nearest place](#nearest-place) for how the types are chosen.
+7. **Clear both points** starts over with a new origin and destination.
+8. **Find the nearest place.** Once your map is loaded, a **Nearest place** panel appears under the route buttons. Choose a type of place from the list (for example *Hospital*, or *Any place*), set an **Origin**, and click **Find nearest**. The nearest matching place is marked on the map with a dashed line from your origin. The panel shows its distance (in a straight line), the lookup time of the k-d tree and of brute force, how many places were searched, and whether both methods picked the same place. Click **Use as destination** to route to it. See [Nearest place](#nearest-place) for how the types are chosen.
 
 What the page also does for you:
 
 - **Walking routes use footpaths.** Routes follow roads *and* footpaths, paths and steps, at walking speed, so they can cut across a quad instead of going around it. This needs a map that contains footpaths (see [Use your own area](#use-your-own-area)); the roads-only sample has none. The page always asks for walking routes. Driving is available through the [API](#api-reference).
 - **Timings change a little every time.** The microseconds shown on the Compare screen are measured live, so they vary from click to click. The nodes, route shape, distance and time stay the same. Don't worry if the numbers move.
 - **Purple outline:** after you load a map, the page outlines the area your data covers and dims the map outside it. If your file has a boundary polygon, the outline follows it. If not, the outline is a rough shape around all the points. A map loaded by place name gets a clean rectangle showing exactly the area that was loaded. To turn the dimming off, set `DIM_OUTSIDE` to `false` in the "Outline of the loaded network" section of the page's script.
+
+### Using it from a phone or another computer (optional)
+
+The C++ server can't run on a phone, but a phone can use the page while the server runs on your computer:
+
+1. Put both devices on the same Wi-Fi.
+2. Start the server so it accepts other devices: `./romulus_router 8080 --host 0.0.0.0 --html "../Map Viewer.html"`.
+3. Find your computer's local IP address (for example `192.168.1.42`; on Windows run `ipconfig`).
+4. On the phone, open `http://192.168.1.42:8080`.
+
+A firewall may need to allow port 8080, and campus Wi-Fi often blocks device-to-device traffic (a home network or a phone hotspot works better). With WSL you may also have to forward the port from Windows. Only use `--host 0.0.0.0` on a network you trust, because everyone on it can reach the server.
 
 ---
 
@@ -120,13 +131,13 @@ Under the upload button there is a search box, **Or search a place to load from 
 
 1. Type a place name, such as `University of Rhode Island` or `Providence College`, and press **Enter** or click **Load**.
 2. If several places match, a short list appears. Click the one you meant. A single match loads right away.
-3. The page downloads the roads, footpaths and named buildings in that area from OpenStreetMap, sends them to the server, and zooms to the result. A purple rectangle shows the area that was loaded.
+3. The page downloads the roads, footpaths and named buildings in that area from OpenStreetMap, sends them to the server, and zooms to the result. A purple rectangle shows the area that was loaded. A large area is downloaded in smaller pieces (tiles of about a mile, two at a time) and then merged, and the status line shows the progress, for example "part 2 of 4".
 
 Good to know:
 
 - **Size limit.** The area is capped at about **2 miles across**, because a whole city is too much for the free OpenStreetMap servers and for the server's 64 MB request limit. A small place such as a campus loads its own outline (at least about half a mile across). A big place such as Boston loads only its **central 2 miles**. To load a different part, search for a specific neighborhood, campus or street instead.
 - **What is loaded.** Roads, footpaths, paths, steps and cycleways (private and no-access ways are skipped), plus named buildings and amenities, which become searchable places. Roads that run beyond the area are trimmed at its edge.
-- **It needs the internet**, and it can be slow or fail when the free OpenStreetMap servers are busy. The page tries three servers in turn.
+- **It needs the internet**, and it can be slow or fail when the free OpenStreetMap servers are busy. The page starts with one server and brings in the next one after a few seconds if it is slow (or at once if it fails). The first answer wins. If every server fails, the error message says why for each one, for example `HTTP 429` (too many requests) or `HTTP 504` (timed out). Areas you have already loaded in this browser session load again instantly.
 - **It is not saved.** OpenStreetMap data is edited by volunteers all the time, so the same search can give slightly different results on different days. If you need identical data every time (for example for repeatable benchmark numbers), use a file (Option B, or the included samples).
 
 ### Option B: build a file from Overture Maps
@@ -226,22 +237,24 @@ Start the server as in the [Quick start](#quick-start-5-minutes), then use **Loa
 | What you see | What it means and how to fix it |
 |---|---|
 | `make: command not found` or `g++: command not found` | The build tools are missing. macOS: `xcode-select --install`. Ubuntu/Debian: `sudo apt install build-essential`. |
+| `fatal error: minheap.hpp: No such file or directory` (or the same for `bst.hpp`) | A header file is missing or misnamed. All of `minheap.hpp`, `bst.hpp`, `graph.hpp`, `places.hpp`, `geo.hpp`, `json.hpp` and `http.hpp` must be in the `server` folder, and they must end in `.hpp`, not `.cpp`. |
 | `Failed to bind 127.0.0.1:8080` | Something else is already using port 8080. Start the server on another port, for example `./romulus_router 8081 --html "../Map Viewer.html"`, and open `http://localhost:8081`. |
 | Browser says it can't connect to `localhost:8080` | The server isn't running. Start it again and leave its terminal open. |
-| The page shows "Could not open the HTML page at: ..." | The `--html` path is wrong. Run the command from inside the `server` folder, with `"../Map Viewer.html"` exactly as shown (keep the quotes, because the file name has a space). |
+| The page shows "Could not open the HTML page at: ..." | The `--html` path is wrong. Run the command from inside the `server` folder, with `"../Map Viewer.html"` exactly as shown (keep the quotes, because the file name has a space). If your file is named `Map_Viewer.html` (with an underscore), use that name instead. |
+| The page looks like an old version after you replaced the HTML file | Your browser is showing a cached copy. Hard-refresh with `Ctrl+Shift+R` (`Cmd+Shift+R` on a Mac). The server reads the HTML file from disk on every page load, so you don't need to rebuild or restart it. |
 | The map is blank or has no streets | The map tiles load from the internet. Check your connection. |
 | Loading a file or finding a route does nothing | You probably opened the page by double-clicking the HTML file. Open `http://localhost:8080` instead. |
 | "No road network loaded yet. Upload a GeoJSON file first." | The server has no roads. Load a file or search for a place. You must reload every time you restart the server. |
 | "The file is not valid JSON" | The file isn't valid GeoJSON. Re-download it, or re-run the combine step. |
 | "No route exists between these points on the loaded network." | The two points snapped onto roads or paths that aren't connected to each other (for example a separate parking lot, or a footpath that doesn't join the road). Choose different points. |
 | Routes follow roads and never use footpaths | Check the status line after loading: it should say "Loaded N footpath line(s)". If it doesn't, the file has no footpaths (the roads-only sample doesn't), or you are running an old server build, so run `make clean && make` and restart. |
-| "Could not download from OpenStreetMap..." | The free OpenStreetMap servers were busy, slow or unreachable. Check your connection, wait a minute, or search a smaller place. Dense downtowns can be too big even at 2 miles. |
+| "Could not download from OpenStreetMap (...)" | The free OpenStreetMap servers were busy, slow or unreachable. The text in brackets says why (for example `HTTP 429` or `HTTP 504` means they are overloaded, and `Failed to fetch` means the request was blocked, for example by a VPN or an ad blocker). Check your connection, wait a minute and try again, or search a smaller place. If it keeps failing, lower `OSM_MAX_LAT_SPAN` and `OSM_MAX_LNG_SPAN` in the page's script, or load a file instead. |
 | "No place found for ..." | OpenStreetMap's search didn't recognise the name. Try a more specific or differently spelled name. |
 | A big city only loaded part of the city | That is expected. Areas are capped at about 2 miles across. Search a specific neighborhood to load another part. |
 | The timings on the Compare screen change every click | They are measured live, so they vary a little each time. The route and distances don't change. |
 | The **Nearest place** panel is missing | Your file has no named places. Load a file with `Point` places, or load an area by name, which includes named buildings and amenities. |
-| **Find nearest** is greyed out | Set a **Start point** first, and make sure a map is loaded and the server is running. |
-| "There is no other place of that type to find." | Your start point is the only place of that type. Choose "Any place" or a different type. |
+| **Find nearest** is greyed out | Set an **Origin** first, and make sure a map is loaded and the server is running. |
+| "There is no other place of that type to find." | Your origin is the only place of that type. Choose "Any place" or a different type. |
 | "There are no places in that category." | The server was restarted since the page loaded its places. Reload the map. |
 | Search suggestions don't appear | Type at least 3 characters, and wait a second between searches. Place search needs the internet. |
 
@@ -255,7 +268,9 @@ uri_roads_paths_places_boundary.geojson  sample data: URI campus, roads + footpa
 uri_roads_places_boundary.geojson        sample data: URI campus, roads only
 server/
   main.cpp                               the server: endpoints, routing, nearest place, benchmark
-  graph.hpp                              road graph, k-d tree, brute force, routing
+  graph.hpp                              road graph, k-d tree, brute force, Dijkstra routing
+  minheap.hpp                            binary min-heap (the priority queue for Dijkstra)
+  bst.hpp                                binary search tree that merges points shared by roads
   places.hpp                             nearest-place search: a k-d tree per type of place
   geo.hpp                                distance, speed and walking helper functions
   json.hpp                               a small built-in JSON reader/writer
@@ -278,12 +293,30 @@ In plain words: when you load a map, the server turns it into a **graph**, which
 
 | Part | What it does |
 |---|---|
-| **Graph builder** | Turns the loaded GeoJSON into a routing graph. Each `LineString` vertex becomes a node (endpoints that coincide are merged into one intersection); consecutive vertices become edges. Edge length is the great-circle (haversine) distance. Each edge stores a driving time (from the road's `maxspeed`, falling back to a default speed for its road class), a walking time, and flags saying whether cars and walkers may use it. `oneway: yes` roads are one-way for cars only. Polygons and points are ignored for routing. |
-| **k-d tree** | A balanced 2-D k-d tree over the nodes (built once and timed). It finds the nearest node in O(log n) time on average, which is how a clicked point is snapped onto the network. |
+| **Graph builder** | Turns the loaded GeoJSON into a routing graph. Each `LineString` vertex becomes a node (endpoints that coincide are merged into one intersection, found with a binary search tree in `bst.hpp`); consecutive vertices become edges. Edge length is the great-circle (haversine) distance. Each edge stores a driving time (from the road's `maxspeed`, falling back to a default speed for its road class), a walking time, and flags saying whether cars and walkers may use it. `oneway: yes` roads are one-way for cars only. Polygons and points are ignored for routing. |
+| **k-d tree** | A balanced 2-D k-d tree over the nodes (built once and timed). It is a binary search tree whose levels alternate between comparing x and y. It is built by merge-sorting the points on the level's axis and putting the median in the node, so it stays short. It finds the nearest node in O(log n) time on average, which is how a clicked point is snapped onto the network. |
 | **Brute force** | The O(n) baseline: check every node. It always returns the same node as the k-d tree, so the two can be compared directly. |
-| **Routing** | The route search over travel time finds the quickest route. Alternatives come from re-running it with the previous route's edges penalised, then removing duplicates and ranking the results. |
+| **Routing** | Dijkstra's algorithm over travel time finds the quickest route, using the binary min-heap in `minheap.hpp` as its priority queue and a stack to put the path in start-to-end order. Alternatives come from re-running it with the previous route's edges penalised, then removing duplicates and ranking the results with an insertion sort. |
 | **Nearest place** | Finds the closest named place (optionally of one type) to a point. The server builds one k-d tree per type of place, plus one for "any place", and compares it with a brute-force scan of the same set. See [Nearest place](#nearest-place). |
 | **Benchmark** | Runs many random nearest-node queries through both methods, reports total and average time and the speedup, and confirms the two methods agree on every query. |
+
+### Data structures from CSC 212
+
+The server code is written with the data structures from the course, in the same style as the lecture code (private `m_` data members, `nullptr`, a public method plus a private recursive `_helper`, and `= delete` on copying).
+
+| Where | Data structure or algorithm | Lecture |
+|---|---|---|
+| `graph.hpp`: adjacency list, node lists | `std::vector` (dynamic array) | Dynamic arrays |
+| `graph.hpp`: `KdTree` | Binary search tree with recursive build, search and destructor | Binary search trees |
+| `graph.hpp`: `KdTree::merge_sort` | Merge sort, to find each median | Analysis of recursive algorithms |
+| `minheap.hpp`: `MinHeap` | Binary heap (`sift_up`, `sift_down`) used as a priority queue | Priority queues, binary heaps |
+| `graph.hpp`: `Graph::dijkstra` | Dijkstra's algorithm, with a `std::stack` to reverse the path | Stacks |
+| `graph.hpp`: `Graph::routes` | Insertion sort of the final routes | Analysis of recursive algorithms |
+| `bst.hpp`: `CoordBST` | Binary search tree, to merge points that two roads share | Binary search trees |
+
+Two details differ slightly from the lecture code: the heap breaks equal costs by node number so results repeat from run to run, and `CoordBST` is a plain, unbalanced BST. On the URI sample it has 4,404 nodes and a height of 113, but if points arrived in sorted order it would turn into a chain.
+
+The server handles each request on its own thread, but one request uses the loaded graph at a time (a mutex guards it). The files `http.hpp`, `json.hpp` and `geo.hpp` are plumbing that the course doesn't cover.
 
 The page does all the drawing. Every graph, k-d tree, snapping, routing and timing calculation happens in C++, so the comparison is measured fairly. When you load a place by name, the page downloads the data from OpenStreetMap and converts it to GeoJSON, then sends it to the server exactly as if you had uploaded a file.
 
@@ -294,8 +327,8 @@ This is the same k-d tree versus brute-force comparison as the road snap, but ov
 - **What counts as a place.** Every named point in your file, and every named building. Roads and the boundary outline are not places. The page collects them when a file loads and sends them to the server (`/api/places`), separately from the road graph.
 - **Where the types come from.** The page uses a place's `category`, `amenity`, `shop`, `tourism` or `leisure` property, or Overture's `categories.primary`, if it has one. Places loaded by name from OpenStreetMap keep their `amenity`, `shop`, `tourism` or `leisure` tag, so they get types like *Cafe* or *Hospital*. A place with no type is grouped with other places that share its name (so two Dunkin' shops form a *Dunkin'* group), and anything left is *Other*. The two sample files have no type property, so in them you will mostly see *Any place*, *Other* and repeated names. To get proper types in your own file, add a `category` property to each place (see [Step 3](#step-3-combine-the-files-into-one)).
 - **How it searches.** The k-d tree and the brute-force scan look at exactly the same set of places and use the same flat projection as the road snap, so they should always agree. The result says whether they did.
-- **The place you start at is skipped.** If your start point is a place (for example you picked *Tyler Hall*), the search finds the nearest *other* place instead of returning the one you are standing on. Any place within 2 metres of the start point is ignored, and so is any place with the *same name* within 100 metres (the same building listed twice, such as an outline and a separate point). Both the k-d tree and brute force skip the same places, and the result says how many were skipped.
-- **Distance.** The distance shown is in a straight line from your start point. It is not a walking distance. Use **Use as end point** and **Find route** for that.
+- **The place you start at is skipped.** If your origin is a place (for example you picked *Tyler Hall*), the search finds the nearest *other* place instead of returning the one you are standing on. Any place within 2 metres of the origin is ignored, and so is any place with the *same name* within 100 metres (the same building listed twice, such as an outline and a separate point). Both the k-d tree and brute force skip the same places, and the result says how many were skipped.
+- **Distance.** The distance shown is in a straight line from your origin. It is not a walking distance. Use **Use as destination** and **Find route** for that.
 - **Small data.** With only a few dozen places, brute force can be as fast as the k-d tree or faster, since the tree has setup overhead. The page says so when that happens. The k-d tree wins as the number of places grows.
 
 ### Walking and driving
